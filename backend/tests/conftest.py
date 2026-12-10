@@ -5,13 +5,22 @@ from app import create_app, db
 
 class FakeRedis:
     def __init__(self):
-        self.values = set()
+        self.values = {}
 
     def exists(self, key):
         return int(key in self.values)
 
     def set(self, key, value, ex=None):
-        self.values.add(key)
+        self.values[key] = value
+
+    def get(self, key):
+        return self.values.get(key)
+
+    def setex(self, key, _seconds, value):
+        self.values[key] = value
+
+    def delete(self, key):
+        return int(self.values.pop(key, None) is not None)
 
 
 @pytest.fixture

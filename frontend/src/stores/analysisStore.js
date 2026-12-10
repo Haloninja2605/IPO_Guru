@@ -10,6 +10,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const pollingError = ref('')
   let pollTimer = null
   let pollGeneration = 0
+  let reportRequestGeneration = 0
 
   async function fetchHistory() {
     try {
@@ -104,6 +105,15 @@ export const useAnalysisStore = defineStore('analysis', () => {
     return data
   }
 
+  async function fetchFullReport(id) {
+    const requestGeneration = ++reportRequestGeneration
+    const { data } = await api.get(`/analysis/${id}`)
+    if (requestGeneration === reportRequestGeneration) {
+      selectedAnalysis.value = data
+    }
+    return data
+  }
+
   async function downloadAudit(id) {
     const { data } = await api.get(`/rhp/${id}/audit`, {
       responseType: 'blob',
@@ -118,6 +128,22 @@ export const useAnalysisStore = defineStore('analysis', () => {
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
+  async function downloadTxtAudit(id, companySlug = 'IPO') {
+    const { data } = await api.get(`/analysis/${id}/audit-txt`, {
+      responseType: 'blob',
+    })
+    const url = window.URL.createObjectURL(
+      new Blob([data], { type: 'text/plain' }),
+    )
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${companySlug}_IPO_Audit.txt`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 0)
+  }
+
   return {
     history,
     activeTask,
@@ -130,6 +156,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
     stopPolling,
     uploadRhp,
     fetchAnalysisDetail,
+    fetchFullReport,
     downloadAudit,
+    downloadTxtAudit,
   }
 })

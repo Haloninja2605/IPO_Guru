@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/authStore'
+import AnalysisView from '../views/AnalysisView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
@@ -11,6 +12,12 @@ const router = createRouter({
     { path: '/login', component: LoginView, meta: { public: true } },
     { path: '/register', component: RegisterView, meta: { public: true } },
     { path: '/dashboard', component: DashboardView, meta: { requiresAuth: true } },
+    {
+      path: '/analysis/:id',
+      name: 'Analysis',
+      component: AnalysisView,
+      meta: { requiresAuth: true },
+    },
     { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
   ],
 })

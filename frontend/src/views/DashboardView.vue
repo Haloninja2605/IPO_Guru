@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from '../composables/useTheme'
 import AgentProgressTracker from '../components/AgentProgressTracker.vue'
@@ -11,7 +11,6 @@ const auth = useAuthStore()
 const analysisStore = useAnalysisStore()
 const router = useRouter()
 const theme = useTheme()
-const detailError = ref('')
 
 onMounted(() => analysisStore.refreshHistory())
 onUnmounted(() => analysisStore.stopPolling())
@@ -26,27 +25,6 @@ async function signOut() {
   }
 }
 
-async function inspectParsed(id) {
-  detailError.value = ''
-  try {
-    await analysisStore.fetchAnalysisDetail(id)
-  } catch (error) {
-    detailError.value =
-      error.response?.data?.error || 'Could not load parsed RHP details.'
-  }
-}
-
-async function downloadAudit() {
-  const analysisId = analysisStore.selectedAnalysis?.summary.id
-  if (!analysisId) return
-  detailError.value = ''
-  try {
-    await analysisStore.downloadAudit(analysisId)
-  } catch (error) {
-    detailError.value =
-      error.response?.data?.error || 'Could not download the audit report.'
-  }
-}
 </script>
 
 <template>
@@ -176,82 +154,20 @@ async function downloadAudit() {
                     <td>{{ item.short_term_verdict || '—' }}</td>
                     <td>{{ item.long_term_verdict || '—' }}</td>
                     <td>
-                      <button
-                        class="btn btn-outline-primary btn-sm"
-                        type="button"
-                        :disabled="item.status !== 'COMPLETED'"
-                        @click="inspectParsed(item.id)"
+                      <RouterLink
+                        v-if="item.status === 'COMPLETED'"
+                        :to="`/analysis/${item.id}`"
+                        class="btn btn-primary btn-sm"
                       >
-                        Inspect parsed RHP
-                      </button>
+                        Open Dashboard
+                      </RouterLink>
+                      <span v-else class="text-secondary">Available after completion</span>
                     </td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
-            <div v-if="detailError" class="alert alert-danger py-2 small mt-3" role="alert">
-              {{ detailError }}
-            </div>
-            <section
-              v-if="analysisStore.selectedAnalysis"
-              class="alert alert-light border mt-3 mb-0 small"
-              aria-label="RHP ingestion details"
-            >
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <strong>
-                  Parsed RHP summary:
-                  {{ analysisStore.selectedAnalysis.summary.company_name }}
-                </strong>
-                <div class="d-flex gap-2">
-                  <button
-                    v-if="analysisStore.selectedAnalysis.audit_available"
-                    class="btn btn-outline-primary btn-sm"
-                    type="button"
-                    @click="downloadAudit"
-                  >
-                    <i class="bi bi-download me-1" aria-hidden="true"></i>Download audit
-                  </button>
-                  <button
-                    class="btn-close"
-                    type="button"
-                    aria-label="Close parsed RHP summary"
-                    @click="analysisStore.selectedAnalysis = null"
-                  ></button>
-                </div>
-              </div>
-              <div
-                v-if="analysisStore.selectedAnalysis.result_payload.verdict"
-                class="row g-2 mb-3"
-              >
-                <div class="col-md-6">
-                  <strong>Short-term:</strong>
-                  {{ analysisStore.selectedAnalysis.result_payload.verdict.short_term_verdict }}
-                </div>
-                <div class="col-md-6">
-                  <strong>Long-term:</strong>
-                  {{ analysisStore.selectedAnalysis.result_payload.verdict.long_term_verdict }}
-                </div>
-                <p class="mb-1">
-                  {{ analysisStore.selectedAnalysis.result_payload.verdict.short_term_rationale }}
-                </p>
-                <p class="mb-1">
-                  {{ analysisStore.selectedAnalysis.result_payload.verdict.long_term_rationale }}
-                </p>
-              </div>
-              <pre class="mb-0 bg-dark text-light p-3 rounded overflow-auto">{{
-                JSON.stringify(analysisStore.selectedAnalysis.ingestion_summary, null, 2)
-              }}</pre>
-              <details
-                v-if="analysisStore.selectedAnalysis.result_payload.verdict"
-                class="mt-3"
-              >
-                <summary class="fw-semibold">Full structured analysis</summary>
-                <pre class="mt-2 mb-0 bg-dark text-light p-3 rounded overflow-auto">{{
-                  JSON.stringify(analysisStore.selectedAnalysis.result_payload, null, 2)
-                }}</pre>
-              </details>
-            </section>
           </div>
         </section>
       </main>

@@ -80,6 +80,9 @@ def analyze_rhp_task(self, analysis_id: int, file_path: str):
             "milestone_note": "Analysis is based on uploaded RHP excerpts and the stated rubric.",
         }
         db.session.commit()
+        from app.api.analysis import invalidate_analysis_cache
+
+        invalidate_analysis_cache(analysis.user_id, analysis.id)
 
         return {
             "analysis_id": analysis_id,

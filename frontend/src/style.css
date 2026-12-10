@@ -234,6 +234,53 @@ body {
   padding: clamp(1rem, 3vw, 2rem);
 }
 
+.analysis-layout {
+  min-height: 100vh;
+  background: #f4f7fc;
+}
+
+.analysis-sidebar {
+  min-height: 100vh;
+  background: #172b49;
+}
+
+.analysis-sidebar .nav-link {
+  border-radius: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.analysis-workspace {
+  min-width: 0;
+  background: #f4f7fc;
+}
+
+.analysis-slider {
+  max-width: 360px;
+}
+
+.analysis-chart {
+  position: relative;
+  height: 270px;
+}
+
+.analysis-peer-chart {
+  position: relative;
+  height: 240px;
+}
+
+.analysis-provision {
+  font-size: 0.75rem;
+}
+
+.analysis-explanation {
+  font-size: 0.82rem;
+}
+
+.analysis-audit-json {
+  max-height: 28rem;
+  overflow: auto;
+}
+
 .workspace-header {
   min-height: 3.5rem;
 }
@@ -277,5 +324,10 @@ body {
 @media (max-width: 991.98px) {
   .dashboard-sidebar {
     min-height: auto;
+  }
+
+  .analysis-sidebar {
+    min-height: auto;
+    gap: 1.5rem;
   }
 }

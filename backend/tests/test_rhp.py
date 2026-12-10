@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from app import db
+from app.api.analysis import cache_key_for
 from app.agent.schemas import (
     AuditTrace,
     CompanyAndSanctionsProfile,
@@ -124,6 +125,8 @@ def test_worker_completes_analysis_and_persists_report_and_audit(
         db.session.add(analysis)
         db.session.commit()
         analysis_id = analysis.id
+        cache_key = cache_key_for(registered_user["user"]["id"], analysis_id)
+        app.extensions["redis"].setex(cache_key, 86400, '{"stale":true}')
 
     parsed_data = {
         "total_pages": 2,
@@ -205,6 +208,74 @@ def test_worker_completes_analysis_and_persists_report_and_audit(
         assert saved.exports[0].artifact_type == "TXT_AUDIT"
         assert saved.exports[0].file_path.endswith(".txt")
         assert Path(saved.exports[0].file_path).is_file()
+        assert cache_key not in app.extensions["redis"].values
+
+
+def test_full_analysis_endpoint_caches_completed_report_for_its_owner(
+    app, client, registered_user
+):
+    with app.app_context():
+        analysis = IPOAnalysis(
+            user_id=registered_user["user"]["id"],
+            company_name="Test IPO",
+            rhp_filename="sample.pdf",
+            status="COMPLETED",
+            result_payload={"verdict": {"short_term_verdict": "SELECTIVE APPLY"}},
+        )
+        db.session.add(analysis)
+        db.session.commit()
+        analysis_id = analysis.id
+
+    url = f"/api/analysis/{analysis_id}"
+    assert client.get(url).status_code == 401
+    first_response = client.get(url, headers=_headers(registered_user))
+    second_response = client.get(url, headers=_headers(registered_user))
+
+    assert first_response.status_code == 200
+    assert first_response.headers["X-Cache"] == "MISS"
+    assert first_response.get_json()["report"]["verdict"]["short_term_verdict"] == (
+        "SELECTIVE APPLY"
+    )
+    assert second_response.status_code == 200
+    assert second_response.headers["X-Cache"] == "HIT"
+
+    with app.app_context():
+        pending_analysis = IPOAnalysis(
+            user_id=registered_user["user"]["id"],
+            rhp_filename="pending.pdf",
+            status="PROCESSING",
+        )
+        db.session.add(pending_analysis)
+        db.session.commit()
+        pending_id = pending_analysis.id
+
+    pending_response = client.get(
+        f"/api/analysis/{pending_id}", headers=_headers(registered_user)
+    )
+    assert pending_response.status_code == 409
+    assert pending_response.get_json()["status"] == "PROCESSING"
+
+    foreign_registration = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Another Investor",
+            "email": "other@example.com",
+            "password": "secure-password",
+            "terms_accepted": True,
+        },
+    )
+    assert foreign_registration.status_code == 201
+    foreign_session = client.post(
+        "/api/auth/login",
+        json={"email": "other@example.com", "password": "secure-password"},
+    ).get_json()
+    foreign_response = client.get(url, headers=_headers(foreign_session))
+    assert foreign_response.status_code == 404
+    foreign_audit_response = client.get(
+        f"/api/analysis/{analysis_id}/audit-txt",
+        headers=_headers(foreign_session),
+    )
+    assert foreign_audit_response.status_code == 404
 
 
 def test_audit_download_is_owned_and_confined_to_export_folder(
@@ -238,6 +309,12 @@ def test_audit_download_is_owned_and_confined_to_export_folder(
     assert owned_response.status_code == 200
     assert owned_response.data == b"audit body"
     assert "attachment" in owned_response.headers["Content-Disposition"]
+    dashboard_audit_response = client.get(
+        f"/api/analysis/{analysis_id}/audit-txt",
+        headers=_headers(registered_user),
+    )
+    assert dashboard_audit_response.status_code == 200
+    assert dashboard_audit_response.data == b"audit body"
 
     foreign_registration = client.post(
         "/api/auth/register",
@@ -266,6 +343,11 @@ def test_audit_download_is_owned_and_confined_to_export_folder(
         f"/api/rhp/{analysis_id}/audit", headers=_headers(registered_user)
     )
     assert escaped_response.status_code == 404
+    escaped_dashboard_response = client.get(
+        f"/api/analysis/{analysis_id}/audit-txt",
+        headers=_headers(registered_user),
+    )
+    assert escaped_dashboard_response.status_code == 404
 
 
 def test_task_status_and_analysis_detail_are_limited_to_owner(

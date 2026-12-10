@@ -8,11 +8,11 @@ def create_gemini_client():
     if has_app_context():
         api_key = current_app.config.get("GEMINI_API_KEY", "")
         model_name = current_app.config.get(
-            "GEMINI_MODEL", "gemini-2.5-flash"
+            "GEMINI_MODEL", "gemini-3.5-flash-lite"
         )
     else:
         api_key = os.getenv("GEMINI_API_KEY", "")
-        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     if not api_key:
         raise RuntimeError(
