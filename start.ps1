@@ -132,7 +132,7 @@ if (-not (Test-Path -LiteralPath $envFile)) {
 }
 
 Write-Host "Starting PostgreSQL and Redis..."
-& $docker.Source compose up -d --wait
+& $docker.Source compose up -d --wait postgres redis
 if ($LASTEXITCODE -ne 0) {
     throw "Docker Compose could not start PostgreSQL and Redis. Review the Docker error above; Docker Desktop may be running while image pulls fail because of registry connectivity, authentication, or TLS."
 }

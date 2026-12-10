@@ -2,16 +2,19 @@
 
 Interactive pre-IPO financial analysis, AI-assisted review, and reporting platform.
 The application is being delivered in six milestones; this repository currently
-implements Milestone 5 (asynchronous RHP analysis, the interactive dashboard,
-Excel reporting, and Power BI export options).
+implements Milestone 6 (production hardening, automated tests, and containerized
+deployment) on top of asynchronous RHP analysis, the interactive dashboard, and
+Excel/Power BI reporting.
 
 ## Architecture
 
 - `backend/`: Flask API, SQLAlchemy models, JWT authentication, PDF parsing,
-  Celery tasks, the validated IPO analysis pipeline, and secured report exports.
+  PDF sanitization, Celery tasks, the validated IPO analysis pipeline, and
+  secured report exports.
 - `frontend/`: Vue 3 SPA with Vue Router, Pinia, Axios, Bootstrap, and RHP upload
   progress/history, interactive analysis charts, and report-export controls.
-- `docker-compose.yml`: local PostgreSQL and Redis services.
+- `docker-compose.yml`: PostgreSQL, Redis, Gunicorn API, Celery worker, and
+  Nginx-served frontend.
 
 ## Prerequisites
 
@@ -27,12 +30,43 @@ From the repository root, run the launcher in PowerShell:
 .\start.ps1
 ```
 
-The launcher starts PostgreSQL and Redis with Docker Compose, prepares the
+The launcher starts only PostgreSQL and Redis with Docker Compose, prepares the
 backend environment and database, opens separate Celery worker, Flask, and Vite
 terminal windows, and launches the browser at `http://127.0.0.1:5173`. It requires
 Python 3.12+, Node.js 22.12+, npm, and Docker Desktop. On first run it copies
 `backend/.env.example` to `backend/.env`; replace the placeholder secrets before
 using any non-local environment.
+
+## Production-style Docker deployment
+
+The root Compose file also defines the complete five-service application. It
+keeps PostgreSQL 17 and the existing `postgres_data` volume so a local database
+created by earlier versions is not downgraded or discarded. The backend and
+Celery worker share named upload/export volumes; only the frontend is published
+on port 80. PostgreSQL and Redis remain bound to localhost for local development.
+
+Create the ignored Docker environment file and replace every placeholder with
+unique values before launching. Use URL-safe characters in the database and
+Redis passwords because the Compose configuration embeds them in connection
+URLs.
+
+```powershell
+Copy-Item .env.docker.example .env.docker
+# Edit .env.docker: set strong database/Redis passwords and Flask/JWT secrets.
+docker compose --env-file .env.docker up --build -d
+docker compose ps
+```
+
+Open `http://localhost`. The backend initializes the schema after PostgreSQL
+passes its health check; `/api/health` then checks both PostgreSQL and Redis.
+View service output with `docker compose logs -f backend celery_worker`. Use
+`docker compose down` to stop the stack without deleting persistent data; do not
+add `-v` unless you intend to remove the database and uploaded/exported files.
+The Docker environment file is ignored by Git. Keep the Power BI dataset/report
+IDs blank until those resources are created.
+
+For local development, `.\start.ps1` continues to start only the host-accessible
+PostgreSQL and Redis services before launching Flask, Celery, and Vite separately.
 
 ## Run the API
 
@@ -140,6 +174,17 @@ uses the configured Gemini model for two structured extraction/profile skills
 and deterministic Python for calculations, guardrails, verdicts, and audit
 generation.
 
+## Security and health checks
+
+Registration, login, upload, and report-generation endpoints have stricter
+Redis-backed rate limits; the default limit is 200 requests per hour. The health
+endpoint is exempt so frequent container probes do not consume request quotas.
+Uploads are checked for a real PDF structure, encryption, active actions, and a
+configurable page ceiling before an analysis row is created or work is queued.
+The API and Nginx set `X-Content-Type-Options`, `X-Frame-Options`,
+`Referrer-Policy`, and `Permissions-Policy`. The health response reports
+independent database and Redis checks.
+
 ## Tests
 
 ```powershell
@@ -150,3 +195,21 @@ python -m pytest
 
 Tests use an in-memory SQLite database, mocked Redis, and an in-memory Celery
 broker; they do not need Docker services.
+
+Run the frontend unit tests and production build:
+
+```powershell
+cd frontend
+npm ci
+npm run test:unit
+npm run build
+```
+
+The Playwright workflow test mocks external API responses and exercises account
+registration, login, PDF upload, analysis review, and report exports. Install
+Chromium once, then run it:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```

@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 
 from app.agent.schemas import FullIPOAnalysisReport
+from app.extensions import limiter
 from app.exporters.powerbi_client import (
     PowerBIError,
     is_powerbi_configured,
@@ -111,6 +112,7 @@ def list_report_artifacts(analysis_id: int):
 
 
 @reports_bp.post("/<int:analysis_id>/excel")
+@limiter.limit("15 per minute")
 @jwt_required()
 def queue_excel_export(analysis_id: int):
     user_id = int(get_jwt_identity())
@@ -121,6 +123,7 @@ def queue_excel_export(analysis_id: int):
 
 
 @reports_bp.post("/<int:analysis_id>/powerbi-kit")
+@limiter.limit("15 per minute")
 @jwt_required()
 def queue_powerbi_kit_export(analysis_id: int):
     user_id = int(get_jwt_identity())
@@ -133,6 +136,7 @@ def queue_powerbi_kit_export(analysis_id: int):
 
 
 @reports_bp.post("/<int:analysis_id>/txt")
+@limiter.limit("15 per minute")
 @jwt_required()
 def queue_txt_export(analysis_id: int):
     user_id = int(get_jwt_identity())
@@ -229,6 +233,7 @@ def get_powerbi_status():
 
 
 @reports_bp.post("/<int:analysis_id>/powerbi-push")
+@limiter.limit("15 per minute")
 @jwt_required()
 def push_report_to_powerbi(analysis_id: int):
     user_id = int(get_jwt_identity())

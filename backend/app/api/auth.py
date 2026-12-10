@@ -14,6 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from app import db
+from app.extensions import limiter
 from app.models import User
 
 auth_bp = Blueprint("auth", __name__)
@@ -35,6 +36,7 @@ def _block_token(payload):
 
 
 @auth_bp.post("/register")
+@limiter.limit("5 per minute; 20 per hour")
 def register():
     body = _json_body()
     if body is None:
@@ -76,6 +78,7 @@ def register():
 
 
 @auth_bp.post("/login")
+@limiter.limit("10 per minute; 60 per hour")
 def login():
     body = _json_body()
     if body is None:

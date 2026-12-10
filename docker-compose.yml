@@ -1,31 +1,151 @@
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: ipo_guru
-      POSTGRES_USER: ipo_guru
-      POSTGRES_PASSWORD: ipo_guru_dev
+      POSTGRES_DB: ${POSTGRES_DB:-ipo_guru}
+      POSTGRES_USER: ${POSTGRES_USER:-ipo_guru}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ipo_guru_dev}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ipo_guru -d ipo_guru"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 5
+
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command:
+      [
+        "sh",
+        "-c",
+        "if [ -n \"$${REDIS_PASSWORD}\" ]; then exec redis-server --appendonly yes --requirepass \"$${REDIS_PASSWORD}\"; else exec redis-server --appendonly yes; fi",
+      ]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        [
+          "CMD-SHELL",
+          "if [ -n \"$${REDIS_PASSWORD}\" ]; then REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping; else redis-cli ping; fi",
+        ]
       interval: 5s
       timeout: 3s
       retries: 5
 
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ipo_guru}:${POSTGRES_PASSWORD:-ipo_guru_dev}@postgres:5432/${POSTGRES_DB:-ipo_guru}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-}@redis:6379/2
+      RATELIMIT_STORAGE_URI: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-local-development-secret}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-development-jwt-secret-change-before-deployment}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      POWERBI_TENANT_ID: ${POWERBI_TENANT_ID:-}
+      POWERBI_CLIENT_ID: ${POWERBI_CLIENT_ID:-}
+      POWERBI_CLIENT_SECRET: ${POWERBI_CLIENT_SECRET:-}
+      POWERBI_WORKSPACE_ID: ${POWERBI_WORKSPACE_ID:-}
+      POWERBI_DATASET_ID: ${POWERBI_DATASET_ID:-}
+      POWERBI_REPORT_ID: ${POWERBI_REPORT_ID:-}
+      UPLOAD_FOLDER: /app/uploads
+      EXPORTS_FOLDER: /app/exports
+      MAX_PDF_PAGES: ${MAX_PDF_PAGES:-1200}
+      RATELIMIT_DEFAULT: ${RATELIMIT_DEFAULT:-200 per hour}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://127.0.0.1}
+      TRUST_PROXY: "true"
+      RATELIMIT_ENABLED: "true"
+      RUN_DB_INIT: "true"
+    volumes:
+      - ipo_uploads:/app/uploads
+      - ipo_exports:/app/exports
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ipo_guru}:${POSTGRES_PASSWORD:-ipo_guru_dev}@postgres:5432/${POSTGRES_DB:-ipo_guru}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-}@redis:6379/2
+      SECRET_KEY: ${SECRET_KEY:-local-development-secret}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-development-jwt-secret-change-before-deployment}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      POWERBI_TENANT_ID: ${POWERBI_TENANT_ID:-}
+      POWERBI_CLIENT_ID: ${POWERBI_CLIENT_ID:-}
+      POWERBI_CLIENT_SECRET: ${POWERBI_CLIENT_SECRET:-}
+      POWERBI_WORKSPACE_ID: ${POWERBI_WORKSPACE_ID:-}
+      POWERBI_DATASET_ID: ${POWERBI_DATASET_ID:-}
+      POWERBI_REPORT_ID: ${POWERBI_REPORT_ID:-}
+      UPLOAD_FOLDER: /app/uploads
+      EXPORTS_FOLDER: /app/exports
+      MAX_PDF_PAGES: ${MAX_PDF_PAGES:-1200}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://127.0.0.1}
+    command:
+      [
+        "celery",
+        "-A",
+        "celery_worker.celery",
+        "worker",
+        "--loglevel=info",
+        "--concurrency=2",
+      ]
+    volumes:
+      - ipo_uploads:/app/uploads
+      - ipo_exports:/app/exports
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:
+  ipo_uploads:
+  ipo_exports:

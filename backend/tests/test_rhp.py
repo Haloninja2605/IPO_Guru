@@ -2,6 +2,8 @@ import io
 from pathlib import Path
 from types import SimpleNamespace
 
+import fitz
+
 from app import db
 from app.api.analysis import cache_key_for
 from app.agent.schemas import (
@@ -29,6 +31,14 @@ def _headers(session):
     return {"Authorization": f"Bearer {session['access_token']}"}
 
 
+def _minimal_pdf():
+    document = fitz.open()
+    document.new_page()
+    pdf_bytes = document.tobytes()
+    document.close()
+    return pdf_bytes
+
+
 def test_upload_requires_authentication(client):
     response = client.post("/api/rhp/upload")
 
@@ -49,7 +59,7 @@ def test_upload_rejects_non_pdf_and_invalid_numeric_fields(client, registered_us
         "/api/rhp/upload",
         headers=headers,
         data={
-            "file": (io.BytesIO(b"%PDF-1.4"), "prospectus.pdf"),
+            "file": (io.BytesIO(_minimal_pdf()), "prospectus.pdf"),
             "price_band_floor": "200",
             "price_band_cap": "100",
         },
@@ -65,7 +75,7 @@ def test_upload_rejects_pdf_above_configured_file_limit(
     response = client.post(
         "/api/rhp/upload",
         headers=_headers(registered_user),
-        data={"file": (io.BytesIO(b"%PDF-1.4"), "large.pdf")},
+        data={"file": (io.BytesIO(_minimal_pdf()), "large.pdf")},
         content_type="multipart/form-data",
     )
 
@@ -87,7 +97,7 @@ def test_upload_creates_user_owned_analysis_and_queues_task(
         "/api/rhp/upload",
         headers=_headers(registered_user),
         data={
-            "file": (io.BytesIO(b"%PDF-1.4\nsample"), "sample.pdf"),
+            "file": (io.BytesIO(_minimal_pdf()), "sample.pdf"),
             "company_name": "Example IPO",
             "segment": "SME",
             "price_band_floor": "100",

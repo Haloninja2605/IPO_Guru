@@ -12,7 +12,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.utils import secure_filename
 
 from app import db
+from app.extensions import limiter
 from app.models.ipo_analysis import IPOAnalysis
+from app.security.pdf_sanitizer import PDFValidationError, sanitize_pdf
 from app.tasks.celery_app import celery
 from app.tasks.rhp_tasks import analyze_rhp_task
 
@@ -50,16 +52,19 @@ def _optional_positive_float(field_name: str) -> float | None:
     return value
 
 
-def _remove_upload(file_path: str) -> None:
+def _remove_upload(file_path: str) -> bool:
     try:
         os.remove(file_path)
     except FileNotFoundError:
-        return
+        return True
     except OSError:
         current_app.logger.exception("Could not remove failed RHP upload %s", file_path)
+        return False
+    return True
 
 
 @rhp_bp.post("/rhp/upload")
+@limiter.limit("5 per minute; 30 per day")
 @jwt_required()
 def upload_rhp():
     user_id = int(get_jwt_identity())
@@ -111,6 +116,18 @@ def upload_rhp():
     except OSError:
         current_app.logger.exception("Could not store uploaded RHP PDF")
         return jsonify(error="The uploaded PDF could not be stored."), 500
+
+    try:
+        sanitize_pdf(
+            file_path,
+            max_pages=current_app.config["MAX_PDF_PAGES"],
+        )
+    except PDFValidationError as exc:
+        if not _remove_upload(file_path):
+            return jsonify(
+                error="The PDF was rejected but its uploaded file could not be removed."
+            ), 500
+        return jsonify(error=str(exc)), 400
 
     analysis = IPOAnalysis(
         user_id=user_id,

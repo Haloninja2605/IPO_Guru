@@ -22,6 +22,9 @@ class FakeRedis:
     def delete(self, key):
         return int(self.values.pop(key, None) is not None)
 
+    def ping(self):
+        return True
+
 
 @pytest.fixture
 def app(tmp_path):
@@ -33,6 +36,8 @@ def app(tmp_path):
             "CORS_ORIGINS": "http://localhost:5173",
             "CELERY_BROKER_URL": "memory://",
             "CELERY_RESULT_BACKEND": "cache+memory://",
+            "RATELIMIT_ENABLED": True,
+            "RATELIMIT_STORAGE_URI": "memory://",
             "UPLOAD_FOLDER": str(tmp_path / "uploads"),
             "EXPORTS_FOLDER": str(tmp_path / "exports"),
         }
