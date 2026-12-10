@@ -164,30 +164,60 @@ if ($LASTEXITCODE -ne 0) {
     throw "Backend dependency installation failed."
 }
 
-Write-Host "Initializing the database..."
-Push-Location $backendDir
+$localRedisEnvironment = @{
+    REDIS_URL = "redis://localhost:6380/0"
+    CELERY_BROKER_URL = "redis://localhost:6380/1"
+    CELERY_RESULT_BACKEND = "redis://localhost:6380/2"
+    RATELIMIT_STORAGE_URI = "redis://localhost:6380/0"
+}
+$previousRedisEnvironment = @{}
+foreach ($name in $localRedisEnvironment.Keys) {
+    $previousRedisEnvironment[$name] = [Environment]::GetEnvironmentVariable(
+        $name,
+        "Process"
+    )
+    [Environment]::SetEnvironmentVariable(
+        $name,
+        $localRedisEnvironment[$name],
+        "Process"
+    )
+}
+
 try {
-    & $venvPython -m flask --app run.py init-db
-    if ($LASTEXITCODE -ne 0) {
-        throw "Database initialization failed."
+    Write-Host "Initializing the database..."
+    Push-Location $backendDir
+    try {
+        & $venvPython -m flask --app run.py init-db
+        if ($LASTEXITCODE -ne 0) {
+            throw "Database initialization failed."
+        }
     }
+    finally {
+        Pop-Location
+    }
+
+    Write-Host "Starting the Celery analysis worker..."
+    Start-ProjectConsole `
+        -Title "IPO Guru - Celery Worker" `
+        -WorkingDirectory $backendDir `
+        -Command "& '$venvPython' -m celery -A celery_worker.celery worker --loglevel=info --pool=solo" | Out-Null
+
+    Write-Host "Starting the Flask API..."
+    Start-ProjectConsole `
+        -Title "IPO Guru - Flask API" `
+        -WorkingDirectory $backendDir `
+        -Command "& '$venvPython' -m flask --app run.py run --debug" | Out-Null
+    Wait-ForService -Url "http://127.0.0.1:5000/api/health" -ServiceName "Flask API"
 }
 finally {
-    Pop-Location
+    foreach ($name in $localRedisEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable(
+            $name,
+            $previousRedisEnvironment[$name],
+            "Process"
+        )
+    }
 }
-
-Write-Host "Starting the Celery analysis worker..."
-Start-ProjectConsole `
-    -Title "IPO Guru - Celery Worker" `
-    -WorkingDirectory $backendDir `
-    -Command "& '$venvPython' -m celery -A celery_worker.celery worker --loglevel=info --pool=solo" | Out-Null
-
-Write-Host "Starting the Flask API..."
-Start-ProjectConsole `
-    -Title "IPO Guru - Flask API" `
-    -WorkingDirectory $backendDir `
-    -Command "& '$venvPython' -m flask --app run.py run --debug" | Out-Null
-Wait-ForService -Url "http://127.0.0.1:5000/api/health" -ServiceName "Flask API"
 
 Write-Host "Installing frontend dependencies..."
 Push-Location $frontendDir

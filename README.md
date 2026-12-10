@@ -65,8 +65,11 @@ add `-v` unless you intend to remove the database and uploaded/exported files.
 The Docker environment file is ignored by Git. Keep the Power BI dataset/report
 IDs blank until those resources are created.
 
-For local development, `.\start.ps1` continues to start only the host-accessible
-PostgreSQL and Redis services before launching Flask, Celery, and Vite separately.
+For local development, `.\start.ps1` starts only PostgreSQL and Redis before
+launching Flask, Celery, and Vite separately. Redis is published to host port
+6380 so it does not conflict with a locally installed Redis already using 6379;
+the launcher applies that port to its backend/worker processes without changing
+the user's secret-bearing `backend/.env`.
 
 ## Run the API
 
