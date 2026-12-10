@@ -44,6 +44,12 @@ def create_app(test_config=None):
         MAX_CONTENT_LENGTH=60 * 1024 * 1024 + 1024 * 1024,
         GEMINI_API_KEY=os.getenv("GEMINI_API_KEY", ""),
         GEMINI_MODEL=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+        POWERBI_TENANT_ID=os.getenv("POWERBI_TENANT_ID", ""),
+        POWERBI_CLIENT_ID=os.getenv("POWERBI_CLIENT_ID", ""),
+        POWERBI_CLIENT_SECRET=os.getenv("POWERBI_CLIENT_SECRET", ""),
+        POWERBI_WORKSPACE_ID=os.getenv("POWERBI_WORKSPACE_ID", ""),
+        POWERBI_DATASET_ID=os.getenv("POWERBI_DATASET_ID", ""),
+        POWERBI_REPORT_ID=os.getenv("POWERBI_REPORT_ID", ""),
         EXPORTS_FOLDER=str(exports_folder.resolve()),
         CORS_ORIGINS=os.getenv("CORS_ORIGINS", "http://localhost:5173"),
     )

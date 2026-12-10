@@ -49,10 +49,44 @@
               </div>
             </div>
 
-            <button class="btn btn-dark btn-sm fw-semibold" type="button" @click="downloadTxt">
-              <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
-              Download Audit .txt
-            </button>
+            <div class="d-flex flex-wrap gap-2">
+              <button
+                class="btn btn-outline-success btn-sm fw-semibold"
+                type="button"
+                :disabled="Boolean(exportBusy)"
+                @click="runExport('XLSX')"
+              >
+                <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+                {{ exportBusy === 'XLSX' ? 'Building Excel…' : 'Excel model' }}
+              </button>
+              <button
+                class="btn btn-outline-primary btn-sm fw-semibold"
+                type="button"
+                :disabled="Boolean(exportBusy)"
+                @click="runExport('POWERBI_KIT')"
+              >
+                <i class="bi bi-file-zip me-1" aria-hidden="true"></i>
+                {{ exportBusy === 'POWERBI_KIT' ? 'Building kit…' : 'Power BI kit' }}
+              </button>
+              <button
+                class="btn btn-outline-dark btn-sm fw-semibold"
+                type="button"
+                :disabled="Boolean(exportBusy)"
+                @click="showPowerBi = true"
+              >
+                <i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>
+                Power BI publish
+              </button>
+              <button
+                class="btn btn-dark btn-sm fw-semibold"
+                type="button"
+                :disabled="Boolean(exportBusy)"
+                @click="runExport('TXT_AUDIT')"
+              >
+                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
+                {{ exportBusy === 'TXT_AUDIT' ? 'Building audit…' : 'Audit .txt' }}
+              </button>
+            </div>
           </div>
           <div v-if="downloadError" class="alert alert-danger py-2 small" role="alert">
             {{ downloadError }}
@@ -246,6 +280,13 @@
             </div>
           </section>
         </template>
+        <PowerBIModal
+          :visible="showPowerBi"
+          :analysis-id="route.params.id"
+          :company-name="offer?.company_name || 'IPO report'"
+          @close="showPowerBi = false"
+          @fallback="runExport('POWERBI_KIT')"
+        />
       </main>
     </div>
   </div>
@@ -260,6 +301,7 @@ import ProFormaChart from '../components/ProFormaChart.vue'
 import SebiChecklist from '../components/SebiChecklist.vue'
 import PeerValuationChart from '../components/PeerValuationChart.vue'
 import VerdictCard from '../components/VerdictCard.vue'
+import PowerBIModal from '../components/PowerBIModal.vue'
 
 const route = useRoute()
 const store = useAnalysisStore()
@@ -267,6 +309,8 @@ const store = useAnalysisStore()
 const loading = ref(true)
 const error = ref('')
 const downloadError = ref('')
+const exportBusy = ref('')
+const showPowerBi = ref(false)
 const simPrice = ref(0)
 const riskFilter = ref('ALL')
 const showAudit = ref(false)
@@ -348,18 +392,24 @@ const minTicketAtSim = computed(() => {
   return Math.round(offer.value.lot_size * simPrice.value * lots)
 })
 
-async function downloadTxt() {
+async function runExport(artifactType) {
   if (!offer.value) return
   downloadError.value = ''
+  if (artifactType === 'POWERBI_KIT') showPowerBi.value = false
+  exportBusy.value = artifactType
   const companySlug =
     offer.value.company_name
       .replace(/[^A-Za-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '') || 'IPO'
   try {
-    await store.downloadTxtAudit(route.params.id, companySlug)
+    await store.exportAndDownload(route.params.id, artifactType, companySlug)
   } catch (requestError) {
     downloadError.value =
-      requestError.response?.data?.error || 'Could not download the audit report.'
+      requestError.response?.data?.error ||
+      requestError.message ||
+      'Could not create the requested report export.'
+  } finally {
+    exportBusy.value = ''
   }
 }
 

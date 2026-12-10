@@ -144,6 +144,60 @@ export const useAnalysisStore = defineStore('analysis', () => {
     window.setTimeout(() => window.URL.revokeObjectURL(url), 0)
   }
 
+  async function exportAndDownload(id, artifactType, companySlug = 'IPO') {
+    const endpoints = {
+      XLSX: 'excel',
+      POWERBI_KIT: 'powerbi-kit',
+      TXT_AUDIT: 'txt',
+    }
+    const endpoint = endpoints[artifactType]
+    if (!endpoint) throw new Error('Unsupported report export type.')
+
+    const { data: task } = await api.post(`/reports/${id}/${endpoint}`)
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const { data: status } = await api.get(
+        `/reports/tasks/${task.task_id}`,
+        { params: { analysis_id: id } },
+      )
+      if (status.state === 'SUCCESS') {
+        const { data: file } = await api.get(
+          `/reports/${id}/artifacts/${status.artifact_id}`,
+          { responseType: 'blob' },
+        )
+        const url = window.URL.createObjectURL(file)
+        const link = document.createElement('a')
+        link.href = url
+        const extension =
+          artifactType === 'XLSX'
+            ? 'xlsx'
+            : artifactType === 'POWERBI_KIT'
+              ? 'zip'
+              : 'txt'
+        link.download = `${companySlug}.${extension}`
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => window.URL.revokeObjectURL(url), 0)
+        return status
+      }
+      if (status.state === 'FAILURE') {
+        throw new Error(status.error || 'The report export failed.')
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 1200))
+    }
+    throw new Error('The report export is taking longer than expected.')
+  }
+
+  async function fetchPowerBIStatus() {
+    const { data } = await api.get('/reports/powerbi/status')
+    return data
+  }
+
+  async function pushReportToPowerBI(id) {
+    const { data } = await api.post(`/reports/${id}/powerbi-push`)
+    return data
+  }
+
   return {
     history,
     activeTask,
@@ -159,5 +213,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
     fetchFullReport,
     downloadAudit,
     downloadTxtAudit,
+    exportAndDownload,
+    fetchPowerBIStatus,
+    pushReportToPowerBI,
   }
 })
