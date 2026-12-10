@@ -1,0 +1,281 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #14213d;
+  background: #f4f7fc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 10% 12%, rgba(52, 94, 157, 0.1), transparent 34rem),
+    var(--bs-body-bg);
+}
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-topbar {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.35rem clamp(1.25rem, 5vw, 5rem);
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--bs-emphasis-color);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.brand-icon {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 0.65rem;
+  background: #18345c;
+  color: white;
+  font-size: 0.75rem;
+  letter-spacing: -0.06em;
+}
+
+.theme-toggle {
+  color: var(--bs-secondary-color);
+}
+
+.auth-page {
+  display: grid;
+  min-height: 100vh;
+  align-content: center;
+  justify-items: center;
+  padding: 6rem 1rem 2rem;
+}
+
+.auth-card {
+  width: min(100%, 28rem);
+  border-radius: 1rem;
+  background: var(--bs-body-bg);
+}
+
+.auth-card-body {
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+}
+
+.register-card {
+  width: min(100%, 34rem);
+}
+
+.auth-emblem {
+  position: relative;
+  display: grid;
+  width: 4.25rem;
+  height: 4.25rem;
+  place-items: center;
+  margin: 0 auto 1.5rem;
+  border: 1px solid #b8c8dd;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #e1eaf5, #fff);
+  color: #18345c;
+  font-size: 1.75rem;
+}
+
+.emblem-shield {
+  transform: scaleX(0.9);
+}
+
+.emblem-lock {
+  position: absolute;
+  top: 1.65rem;
+  left: 1.75rem;
+  display: grid;
+  width: 0.75rem;
+  height: 0.7rem;
+  place-items: center;
+  border-radius: 0.12rem;
+  background: #18345c;
+  color: white;
+  font-size: 0.35rem;
+}
+
+.eyebrow {
+  margin-bottom: 0.45rem;
+  color: #59718f;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-align: center;
+}
+
+.auth-card h1 {
+  margin-bottom: 0.4rem;
+  color: var(--bs-emphasis-color);
+  font-size: 1.65rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.auth-subtitle {
+  margin-bottom: 1.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.form-label {
+  color: var(--bs-emphasis-color);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.form-control,
+.form-select {
+  min-height: 2.75rem;
+  border-color: #cbd5e1;
+  border-radius: 0.5rem;
+}
+
+.btn-primary {
+  min-height: 2.75rem;
+  border-color: #18345c;
+  background: #18345c;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  border-color: #244b7e;
+  background: #244b7e;
+}
+
+.auth-switch {
+  margin-top: 1.4rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.auth-switch a {
+  color: #1d4b80;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-footnote {
+  margin-top: 1.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+
+.dashboard-page {
+  max-width: 70rem;
+}
+
+.dashboard-layout {
+  background: var(--bs-tertiary-bg);
+}
+
+.dashboard-sidebar {
+  min-height: 100vh;
+  justify-content: space-between;
+  padding: 1.25rem 1rem;
+  background: #172b49;
+  color: #fff;
+}
+
+.sidebar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sidebar-brand i {
+  font-size: 1.25rem;
+}
+
+.dashboard-sidebar .nav-link {
+  border: 0;
+  border-radius: 0.45rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.9rem;
+}
+
+.dashboard-sidebar .nav-link.active {
+  background: #315581;
+  color: #fff;
+}
+
+.dashboard-sidebar .nav-link:disabled {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.sidebar-account {
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  padding-top: 1rem;
+}
+
+.dashboard-workspace {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.workspace-header {
+  min-height: 3.5rem;
+}
+
+.upload-placeholder {
+  border: 2px dashed #c5d0df;
+  background: var(--bs-body-bg);
+}
+
+.upload-icon {
+  font-size: 2.5rem;
+}
+
+.empty-state {
+  background: var(--bs-tertiary-bg);
+}
+
+.welcome-panel {
+  border-radius: 1rem;
+  background: var(--bs-body-bg);
+}
+
+[data-bs-theme="dark"] body {
+  background:
+    radial-gradient(ellipse at 10% 12%, rgba(78, 123, 184, 0.14), transparent 34rem),
+    var(--bs-body-bg);
+}
+
+[data-bs-theme="dark"] .auth-emblem {
+  border-color: #52657e;
+  background: linear-gradient(145deg, #263a55, #172336);
+  color: #d3e2f5;
+}
+
+@media (max-width: 575.98px) {
+  .app-topbar {
+    padding: 1rem 1.1rem;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .dashboard-sidebar {
+    min-height: auto;
+  }
+}
